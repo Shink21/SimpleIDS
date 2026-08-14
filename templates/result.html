@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>流量分析报告</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="bg-light">
+
+<div class="container py-5">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="fw-bold">流量分析报告</h1>
+            <p class="text-muted mb-0">
+                分析文件：{{ filename }}
+            </p>
+        </div>
+
+        <div>
+            <a
+                href="{{ url_for('download_report', filename=report_filename) }}"
+                class="btn btn-success me-2"
+            >
+                下载分析报告
+            </a>
+
+            <a href="/" class="btn btn-outline-primary">
+                返回首页
+            </a>
+        </div>
+    </div>
+
+
+    <div class="row mb-4">
+
+        <div class="col-md-3">
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">数据包总数</h6>
+                    <h2>{{ result.total_packets }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">安全告警</h6>
+                    <h2>{{ alerts|length }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm border-danger">
+                <div class="card-body text-center">
+                    <h6 class="text-danger">高危告警</h6>
+                    <h2>{{ high_count }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm border-warning">
+                <div class="card-body text-center">
+                    <h6 class="text-warning">中危告警</h6>
+                    <h2>{{ medium_count }}</h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <h4 class="mb-4">协议分布</h4>
+
+            <div style="max-width: 500px; margin: auto;">
+                <canvas id="protocolChart"></canvas>
+            </div>
+
+        </div>
+    </div>
+
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <h4>协议统计</h4>
+
+            <table class="table table-striped">
+
+                <thead>
+                <tr>
+                    <th>协议</th>
+                    <th>数据包数量</th>
+                </tr>
+                </thead>
+
+                <tbody>
+
+                {% for protocol, count in result.protocol_count.items() %}
+
+                <tr>
+                    <td>{{ protocol }}</td>
+                    <td>{{ count }}</td>
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+    </div>
+
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <h4>Top 源 IP</h4>
+
+            <table class="table table-striped">
+
+                <thead>
+                <tr>
+                    <th>源 IP</th>
+                    <th>数据包数量</th>
+                </tr>
+                </thead>
+
+                <tbody>
+
+                {% for ip, count in result.ip_count.most_common(10) %}
+
+                <tr>
+                    <td>{{ ip }}</td>
+                    <td>{{ count }}</td>
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+    </div>
+
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <h4>Top 目标端口</h4>
+
+            <table class="table table-striped">
+
+                <thead>
+                <tr>
+                    <th>端口</th>
+                    <th>访问次数</th>
+                </tr>
+                </thead>
+
+                <tbody>
+
+                {% for port, count in result.port_count.most_common(10) %}
+
+                <tr>
+                    <td>{{ port }}</td>
+                    <td>{{ count }}</td>
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+    </div>
+
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <h4>安全告警</h4>
+
+            {% if alerts %}
+
+            <table class="table table-bordered">
+
+                <thead>
+                <tr>
+                    <th>等级</th>
+                    <th>类型</th>
+                    <th>源 IP</th>
+                    <th>详情</th>
+                </tr>
+                </thead>
+
+                <tbody>
+
+                {% for alert in alerts %}
+
+                <tr>
+                    <td>
+                        {% if alert.level == "HIGH" %}
+                            <span class="badge bg-danger">
+                                {{ alert.level }}
+                            </span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">
+                                {{ alert.level }}
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <td>{{ alert.type }}</td>
+                    <td>{{ alert.ip }}</td>
+                    <td>{{ alert.detail }}</td>
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+            <div class="alert alert-success">
+                未发现明显异常流量
+            </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+
+
+<script>
+    
+    const protocolLabels = {{ result.protocol_count.keys() | list | tojson }};
+    const protocolData = {{ result.protocol_count.values() | list | tojson }};
+
+    const ctx = document.getElementById("protocolChart");
+
+    new Chart(ctx, {
+        type: "doughnut",
+
+        data: {
+            labels: protocolLabels,
+
+            datasets: [{
+                label: "数据包数量",
+                data: protocolData
+            }]
+        },
+
+        options: {
+            responsive: true,
+
+            plugins: {
+                legend: {
+                    position: "bottom"
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
